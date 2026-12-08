@@ -204,8 +204,34 @@ footer { color: var(--muted); font-size: 0.9rem; }
       <h2>Abstract</h2>
       <p>Vision-Language-Action (VLA) models predict robot actions from visual and language inputs, but their performance drops sharply under the visual perturbations that occur in real environments: sensor noise, motion blur, lighting changes and more. Prior work improves VLA robustness with additional training or image restoration. Meanwhile, computer vision has produced many restoration models, each specialised for a particular kind of corruption, yet how to put them to work for a VLA has received little study. We propose a method that selects a suitable restoration expert based on the VLA's own action predictions, without training any additional model. Across a wide range of visual corruptions, the proposed method outperforms training-based approaches.</p>
     </section>
+  </div>
 
-    <section id="method">
+  <section id="gallery" class="wide" style="border-top:1px solid var(--rule);margin-top:2.75rem">
+    <div class="col" style="display:grid;gap:0.6rem;width:100%">
+      <h2>What each expert does to a corrupted frame</h2>
+      <p>The first frame of one episode per suite, third-person camera, at severity 5. The number under each image is PSNR to the clean frame (dB). The router never sees the clean frame or PSNR; it only looks at how the policy reacts.</p>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Suite">
+        <button type="button" id="suite-s1" data-s="s1" aria-pressed="true">Spatial</button>
+        <button type="button" id="suite-s3" data-s="s3" aria-pressed="false">Goal</button>
+        <button type="button" id="suite-s4" data-s="s4" aria-pressed="false">Long</button>
+      </div>
+      <label class="ctl" for="corr">Corruption
+        <select id="corr"></select>
+      </label>
+    </div>
+    <div class="strip-scroll">
+      <div class="strip">
+        <div class="strip-labels" id="labels"></div>
+        <img id="stripimg" alt="" width="1600" height="160">
+        <div class="strip-psnr" id="psnr"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="col">
+    <section id="method" style="border-top:1px solid var(--rule);margin-top:2.75rem">
       <h2>Method</h2>
       <p>At time \(t\) the policy \(\pi\) sees a wrist view \(\mathcal{W}_t\), a third-person view \(\mathcal{T}_t\), the robot state \(\mathbf{p}_t \in \mathbb{R}^8\) and an instruction \(\ell\), and predicts a chunk of \(N = 8\) actions with \(d = 7\) dimensions, which the robot executes open-loop. At test time both views may be corrupted, \(\mathcal{W}_t = \mathcal{P}(\mathcal{W}_t^{\text{clean}})\), and the type of \(\mathcal{P}\) is unknown.</p>
       <div class="steps">
@@ -270,32 +296,8 @@ footer { color: var(--muted); font-size: 0.9rem; }
     </section>
   </div>
 
-  <section id="gallery" class="wide" style="border-top:1px solid var(--rule);margin-top:2.75rem">
-    <div class="col" style="display:grid;gap:0.6rem;width:100%">
-      <h2>What each expert does to a corrupted frame</h2>
-      <p>The first frame of one episode per suite, third-person camera, at severity 5. The number under each image is PSNR to the clean frame (dB). The router never sees the clean frame or PSNR; it only looks at how the policy reacts.</p>
-    </div>
-    <div class="controls">
-      <div class="seg" role="group" aria-label="Suite">
-        <button type="button" id="suite-s1" data-s="s1" aria-pressed="true">Spatial</button>
-        <button type="button" id="suite-s3" data-s="s3" aria-pressed="false">Goal</button>
-        <button type="button" id="suite-s4" data-s="s4" aria-pressed="false">Long</button>
-      </div>
-      <label class="ctl" for="corr">Corruption
-        <select id="corr"></select>
-      </label>
-    </div>
-    <div class="strip-scroll">
-      <div class="strip">
-        <div class="strip-labels" id="labels"></div>
-        <img id="stripimg" alt="" width="1600" height="160">
-        <div class="strip-psnr" id="psnr"></div>
-      </div>
-    </div>
-  </section>
-
   <div class="col">
-    <section id="bibtex">
+    <section id="bibtex" style="border-top:1px solid var(--rule);margin-top:2.75rem">
       <div class="bibhead"><h2>BibTeX</h2><button class="copy" type="button" id="copybib">Copy</button></div>
 <pre class="bib" id="bib">@inproceedings{lee2026letitchoose,
   title     = {Improving Visual Robustness in {VLA} via Adaptive Restoration Expert Selection},

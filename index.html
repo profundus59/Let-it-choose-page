@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Let It Choose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<script>
+  window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, svg: { fontCache: 'global' } };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+/* Layout: one centred reading column (~760px) with wide figure plates breaking out to ~1080px.
+   Colour comes from the paper's Figure 1: blue = the selected expert / ours, rose = failure detected. */
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --ink: #17202b;
+  --muted: #5b6675;
+  --rule: #dde2e9;
+  --ours: #3f6fb5;        /* "selected expert" blue */
+  --ours-soft: #e3ecf8;
+  --fail: #c25450;        /* "failure detected" rose */
+  --base: #8a94a3;        /* OpenVLA-OFT line */
+  --stable: #c08a2e;      /* StableVLA line */
+  --plate: #ffffff;       /* figures from the paper sit on white in both themes */
+  --display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161d; --surface: #171e27; --ink: #e6ebf1; --muted: #9aa5b3; --rule: #2a3440;
+    --ours: #7fa7e3; --ours-soft: #1d2a3c; --fail: #e08480; --base: #7c8796; --stable: #d9a855;
+    --plate: #f4f6f9; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161d; --surface: #171e27; --ink: #e6ebf1; --muted: #9aa5b3; --rule: #2a3440;
+  --ours: #7fa7e3; --ours-soft: #1d2a3c; --fail: #e08480; --base: #7c8796; --stable: #d9a855;
+  --plate: #f4f6f9; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 4rem;
+}
+a { color: var(--ours); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--ours); outline-offset: 2px; }
+.col { max-width: 760px; margin-inline: auto; }
+.wide { max-width: 1080px; margin-inline: auto; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h2 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; font-weight: 700; }
+p { margin: 0; }
+.eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+section { display: grid; gap: 1.1rem; padding-block: 2.75rem 0; }
+section + section { border-top: 1px solid var(--rule); margin-top: 2.75rem; }
+
+/* header */
+header { padding-block: 3.5rem 1rem; display: grid; gap: 1.25rem; text-align: center; justify-items: center; }
+header h1 { font-size: clamp(1.9rem, 4.6vw, 3rem); font-weight: 800; letter-spacing: -0.02em; max-width: 22ch; }
+.authors { font-size: 1.15rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.4rem; justify-content: center; }
+.authors sup { color: var(--muted); font-size: 0.7em; }
+.affil { color: var(--muted); display: grid; gap: 0.15rem; font-size: 0.98rem; }
+.links { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; }
+.btn {
+  display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.5rem 1rem; border-radius: 999px;
+  font-family: var(--display); font-weight: 600; font-size: 0.95rem; text-decoration: none;
+  background: var(--ink); color: var(--bg); border: 1px solid var(--ink);
+}
+.btn.off { background: transparent; color: var(--muted); border-color: var(--rule); cursor: default; }
+.btn svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; }
+
+figure { margin: 0; display: grid; gap: 0.6rem; }
+.plate { background: var(--plate); border-radius: 10px; padding: clamp(8px, 2vw, 20px); border: 1px solid var(--rule); }
+.plate img { display: block; width: 100%; height: auto; }
+figcaption { color: var(--muted); font-size: 0.95rem; max-width: 760px; margin-inline: auto; }
+figcaption b { color: var(--ink); font-weight: 600; }
+
+.tldr { background: var(--ours-soft); border-radius: 10px; padding: 1.1rem 1.3rem; display: grid; gap: 0.4rem; }
+.tldr p { font-size: 1.08rem; }
+
+/* headline numbers */
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.stat { border-top: 3px solid var(--rule); padding-top: 0.6rem; display: grid; gap: 0.15rem; }
+.stat.ours { border-top-color: var(--ours); }
+.stat .v { font-family: var(--display); font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat.ours .v { color: var(--ours); }
+.stat .k { color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
+@media (max-width: 560px) { .stats { grid-template-columns: 1fr; } }
+
+/* method steps */
+.steps { display: grid; gap: 1.4rem; counter-reset: step; }
+.step { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: 0.2rem 0.9rem; }
+.step::before { counter-increment: step; content: counter(step); grid-row: span 2; font-family: var(--mono); font-size: 0.85rem;
+  width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--rule); color: var(--muted); }
+.step > div { min-width: 0; display: grid; gap: 0.55rem; }
+.eq { overflow-x: auto; overflow-y: hidden; padding-block: 0.2rem; }
+mjx-container[display="true"] { margin: 0.2em 0 !important; }
+.chip { font-family: var(--mono); font-size: 0.8rem; padding: 0.05rem 0.45rem; border-radius: 4px; background: var(--surface); border: 1px solid var(--rule); white-space: nowrap; }
+.chip.fail { color: var(--fail); border-color: color-mix(in srgb, var(--fail) 45%, var(--rule)); }
+.chip.ours { color: var(--ours); border-color: color-mix(in srgb, var(--ours) 45%, var(--rule)); }
+
+/* protocol table */
+dl.proto { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.45rem 1.2rem; margin: 0; }
+dl.proto dt { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); padding-top: 0.2rem; text-transform: uppercase; letter-spacing: 0.06em; }
+dl.proto dd { margin: 0; }
+@media (max-width: 560px) { dl.proto { grid-template-columns: 1fr; } dl.proto dd { margin-bottom: 0.5rem; } }
+
+/* results */
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.98rem; }
+th, td { padding: 0.42rem 0.7rem; text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { font-family: var(--display); font-weight: 600; border-bottom: 1.5px solid var(--ink); }
+tbody td { border-bottom: 1px solid var(--rule); }
+tr.group td { font-family: var(--mono); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); text-align: left; padding-top: 0.9rem; border-bottom: 1px solid var(--rule); }
+tr.ours td { background: var(--ours-soft); font-weight: 600; }
+tr.ours td:first-child { color: var(--ours); }
+td.best { font-weight: 700; }
+td.second { text-decoration: underline; text-underline-offset: 3px; }
+.note { color: var(--muted); font-size: 0.92rem; }
+
+.chart { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { font-family: var(--mono); font-size: 10px; fill: var(--muted); }
+.chart .title { font-family: var(--display); font-size: 12.5px; font-weight: 600; fill: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: 0.92rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.legend i { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
+@media (max-width: 760px) { .chart { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* gallery */
+.controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.seg button { font: 600 0.9rem var(--display); padding: 0.4rem 0.85rem; background: var(--surface); color: var(--muted); border: 0; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+select { font: 0.95rem var(--body); padding: 0.4rem 0.6rem; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); }
+label.ctl { display: inline-flex; gap: 0.5rem; align-items: center; color: var(--muted); font-size: 0.92rem; }
+.strip-scroll { overflow-x: auto; }
+.strip { min-width: 860px; display: grid; gap: 0.35rem; }
+.strip-labels, .strip-psnr { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); font-size: 0.78rem; }
+.strip-labels span { font-family: var(--display); font-weight: 600; padding-inline: 2px; line-height: 1.2; }
+.strip-psnr span { font-family: var(--mono); color: var(--muted); padding-inline: 2px; font-variant-numeric: tabular-nums; }
+.strip-psnr span.top { color: var(--ours); font-weight: 500; }
+.strip img { width: 100%; display: block; border-radius: 6px; aspect-ratio: 10 / 1; background: var(--rule); }
+
+pre.bib { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 1rem; overflow-x: auto; font: 0.85rem/1.5 var(--mono); margin: 0; }
+.bibhead { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.copy { font: 600 0.85rem var(--display); padding: 0.35rem 0.8rem; border-radius: 6px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+footer { color: var(--muted); font-size: 0.9rem; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+</head>
+<body>
+<header class="col">
+  <span class="eyebrow">KSC 2026 · Let it choose</span>
+  <h1>Improving Visual Robustness in VLA via Adaptive Restoration Expert Selection</h1>
+  <div class="authors">
+    <span>Wonjin Lee<sup>*</sup></span>
+    <span>Jihun Lee<sup>*</sup></span>
+    <span>Kwang In Kim<sup>†</sup></span>
+  </div>
+  <div class="affil">
+    <span>Pohang University of Science and Technology (POSTECH)</span>
+    <span><sup>*</sup>Equal contribution &nbsp;·&nbsp; <sup>†</sup>Corresponding author</span>
+  </div>
+  <div class="links">
+    <span class="btn off" title="The paper is not yet publicly released">
+      <svg viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>Paper (coming soon)</span>
+    <span class="btn off" title="The repository is being prepared for release">
+      <svg viewBox="0 0 24 24"><path d="M8 6 2 12l6 6M16 6l6 6-6 6"/></svg>Code (coming soon)</span>
+    <a class="btn" href="#bibtex">
+      <svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg>BibTeX</a>
+  </div>
+</header>
+
+<main>
+  <figure class="wide" style="padding-top:1.5rem">
+    <div class="plate"><img src="fig1_method.png" alt="Method overview. Left: each restoration expert restores the corrupted observation, the frozen VLA predicts an action chunk from each, and a failure score ranks them; the lowest-scoring expert is selected. Right: at run time the selected expert is reused, and the router reselects only when failure detection fires." width="2251" height="655"></div>
+    <figcaption><b>Overview.</b> A bank of off-the-shelf restoration experts each cleans the corrupted camera views. The frozen VLA predicts an action chunk from every candidate, and a failure score built from the VLA's own hidden states and action consistency picks the expert with the lowest score (left). The chosen expert is kept while the score stays normal, and every expert is re-scored only when failure is detected (right).</figcaption>
+  </figure>
+
+  <div class="col">
+    <section style="border-top:0;margin-top:0">
+      <div class="tldr">
+        <span class="eyebrow">TL;DR</span>
+        <p>When a robot's cameras are corrupted, let the policy choose which image restorer to trust. No retraining of the VLA, no new model, no labels, and no knowledge of the corruption type.</p>
+      </div>
+      <div class="stats" aria-label="Average success rate over the four LIBERO suites at the strongest corruption (severity 5)">
+        <div class="stat"><span class="v">60.9%</span><span class="k">OpenVLA-OFT, severity 5, mean of four suites</span></div>
+        <div class="stat"><span class="v">66.1%</span><span class="k">StableVLA (retrained), same setting</span></div>
+        <div class="stat ours"><span class="v">81.7%</span><span class="k">Ours, frozen OpenVLA-OFT + expert selection</span></div>
+      </div>
+    </section>
+
+    <section id="abstract">
+      <h2>Abstract</h2>
+      <p>Vision-Language-Action (VLA) models predict robot actions from visual and language inputs, but their performance drops sharply under the visual perturbations that occur in real environments: sensor noise, motion blur, lighting changes and more. Prior work improves VLA robustness with additional training or image restoration. Meanwhile, computer vision has produced many restoration models, each specialised for a particular kind of corruption, yet how to put them to work for a VLA has received little study. We propose a method that selects a suitable restoration expert based on the VLA's own action predictions, without training any additional model. Across a wide range of visual corruptions, the proposed method outperforms training-based approaches.</p>
+    </section>
+
+    <section id="method">
+      <h2>Method</h2>
+      <p>At time \(t\) the policy \(\pi\) sees a wrist view \(\mathcal{W}_t\), a third-person view \(\mathcal{T}_t\), the robot state \(\mathbf{p}_t \in \mathbb{R}^8\) and an instruction \(\ell\), and predicts a chunk of \(N = 8\) actions with \(d = 7\) dimensions, which the robot executes open-loop. At test time both views may be corrupted, \(\mathcal{W}_t = \mathcal{P}(\mathcal{W}_t^{\text{clean}})\), and the type of \(\mathcal{P}\) is unknown.</p>
+      <div class="steps">
+        <div class="step"><div>
+          <h3>Generate candidates with every expert</h3>
+          <p>Each pretrained expert \(E^k\) in the bank \(\mathcal{E} = \{E^1, \dots, E^K\}\) restores both views, and the frozen VLA predicts one action chunk per expert.</p>
+          <div class="eq">\[\mathbf{A}_{t+1}^{(k)} = \pi\big(E^k(\mathcal{W}_t),\, E^k(\mathcal{T}_t),\, \mathbf{p}_t,\, \ell\big)\]</div>
+        </div></div>
+        <div class="step"><div>
+          <h3>Score each candidate with the VLA's own failure signals</h3>
+          <p><b>LLMD</b> measures how far the last-layer features of the action tokens \(\mathbf{h}^s_t \in \mathbb{R}^{4096}\) (\(s \le 56\)) lie from their distribution on clean observations, with per-token mean \(\boldsymbol\mu_s\) and covariance \(\boldsymbol\Sigma_s\) estimated from a few clean calibration episodes.</p>
+          <div class="eq">\[s_{\text{LLMD}}^{t} = \max_s\, (\mathbf{h}^s_t - \boldsymbol\mu_s)^{\top} (\boldsymbol\Sigma_s + \lambda_s \mathbf{I})^{-1} (\mathbf{h}^s_t - \boldsymbol\mu_s), \qquad \lambda_s = 0.01\,\tfrac{\operatorname{tr}(\boldsymbol\Sigma_s)}{4096}\]</div>
+          <p><b>ACC</b> measures how much the current chunk disagrees with the chunk the same expert produced from the previous frame, over the \(N-1\) overlapping steps, with each action dimension normalised by its magnitude \(v_{t,j}\). It is smoothed within the episode by an exponential moving average with \(\alpha = 0.9\).</p>
+          <div class="eq">\[\hat s_{\text{ACC}}^{t} = \frac{1}{d(N-1)} \sum_{j=1}^{d} \frac{1}{v_{t,j}} \sum_{i=0}^{N-2} \big|\bar{\mathbf{A}}_t[i{+}1, j] - \mathbf{A}_{t+1}[i, j]\big|\]</div>
+          <p>Both scores are normalised by their 95th percentile on clean calibration data, so a score above 1 means "less normal than 95% of clean behaviour".</p>
+          <div class="eq">\[F_\pi^{t,(k)} = \max\Big\{ \tfrac{s_{\text{LLMD}}^{t,(k)}}{\tau_{\text{LLMD}}},\ \tfrac{s_{\text{ACC}}^{t,(k)}}{\tau_{\text{ACC}}} \Big\}, \qquad k^\star_t = \arg\min_{k} F_\pi^{t,(k)}\]</div>
+        </div></div>
+        <div class="step"><div>
+          <h3>Keep the chosen expert until failure is detected</h3>
+          <p>The chunk already computed for \(k^\star\) is executed, and \(E^{k^\star}\) restores the following observations. At each new chunk only the expert in use is checked. If <span class="chip fail">F &gt; 1</span>, every expert is re-scored on the current frame and the lowest one takes over. Most of the time the policy therefore runs with one restorer and one forward pass per chunk; all experts are run again only when failure is detected.</p>
+        </div></div>
+      </div>
+    </section>
+
+    <section id="setup">
+      <h2>Evaluation protocol</h2>
+      <p>We follow StableVLA's visual-corruption protocol on LIBERO.</p>
+      <dl class="proto">
+        <dt>Policy</dt><dd>Official OpenVLA-OFT LIBERO checkpoints (third-person + wrist camera + proprioception), frozen</dd>
+        <dt>Tasks</dt><dd>LIBERO Spatial, Object, Goal and Long; 10 tasks each, 10 official start states per task</dd>
+        <dt>Corruptions</dt><dd>ImageNet-C (<span class="chip">imagecorruptions</span>): noise, blur, weather and digital, 19 types on Spatial and 18 on the other suites (no glass blur, as in StableVLA), applied independently to <b>both</b> cameras</dd>
+        <dt>Severity</dt><dd>3, 4 and 5</dd>
+        <dt>Experts</dt><dd>8 public checkpoints, used as released: SCUNet, Restormer (motion), Restormer (defocus), NAFNet, Histoformer, Retinexformer, FBCNN, AdaIR</dd>
+        <dt>Calibration</dt><dd>3 clean episodes per task for the feature statistics and 3 for the 95th-percentile thresholds, from start states kept away from the evaluation ones</dd>
+      </dl>
+    </section>
+
+    <section id="results">
+      <h2>Results</h2>
+      <p>Task success rate (%). Best in <b>bold</b>, second <u>underlined</u>. StableVLA retrains the VLA's projection layer; ours leaves the VLA untouched.</p>
+      <div class="legend" aria-hidden="true">
+        <span><i style="background:var(--base)"></i>OpenVLA-OFT</span>
+        <span><i style="background:var(--stable)"></i>StableVLA</span>
+        <span><i style="background:var(--ours)"></i>Ours</span>
+      </div>
+      <div class="chart" id="chart" role="img" aria-label="Success rate against corruption severity for each LIBERO suite. Ours stays highest at every severity, and the gap widens at severity 5."></div>
+      <div class="tablewrap">
+        <table id="t1">
+          <thead><tr><th>Method</th><th>Spatial</th><th>Object</th><th>Goal</th><th>Long</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <h3 style="margin-top:1rem">Does choosing matter?</h3>
+      <p>Each expert used alone on every corruption, and the pixel-wise mean of all expert outputs, against selection. Mean success over severities 3–5.</p>
+      <div class="tablewrap">
+        <table id="t2">
+          <thead><tr><th>Restoration</th><th>Spatial</th><th>Object</th><th>Goal</th><th>Long</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="note">No single expert wins everywhere, and averaging their outputs is worse than the best single expert. Selecting per episode, using the policy's own signals, beats both on every suite.</p>
+    </section>
+  </div>
+
+  <section id="gallery" class="wide" style="border-top:1px solid var(--rule);margin-top:2.75rem">
+    <div class="col" style="display:grid;gap:0.6rem;width:100%">
+      <h2>What each expert does to a corrupted frame</h2>
+      <p>The first frame of one episode per suite, third-person camera, at severity 5. The number under each image is PSNR to the clean frame (dB). The router never sees the clean frame or PSNR; it only looks at how the policy reacts.</p>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Suite">
+        <button type="button" id="suite-s1" data-s="s1" aria-pressed="true">Spatial</button>
+        <button type="button" id="suite-s3" data-s="s3" aria-pressed="false">Goal</button>
+        <button type="button" id="suite-s4" data-s="s4" aria-pressed="false">Long</button>
+      </div>
+      <label class="ctl" for="corr">Corruption
+        <select id="corr"></select>
+      </label>
+    </div>
+    <div class="strip-scroll">
+      <div class="strip">
+        <div class="strip-labels" id="labels"></div>
+        <img id="stripimg" alt="" width="1600" height="160">
+        <div class="strip-psnr" id="psnr"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="col">
+    <section id="bibtex">
+      <div class="bibhead"><h2>BibTeX</h2><button class="copy" type="button" id="copybib">Copy</button></div>
+<pre class="bib" id="bib">@inproceedings{lee2026letitchoose,
+  title     = {Improving Visual Robustness in {VLA} via Adaptive Restoration Expert Selection},
+  author    = {Lee, Wonjin and Lee, Jihun and Kim, Kwang In},
+  booktitle = {Proceedings of the Korea Software Congress (KSC)},
+  year      = {2026}
+}</pre>
+    </section>
+
+    <section>
+      <footer>This work was supported by the Institute of Information &amp; Communications Technology Planning &amp; Evaluation (IITP, No. RS-2022-II220290) and the National Research Foundation of Korea (NRF, No. RS-2024-00337559), funded by the Korean government (MSIT).</footer>
+    </section>
+  </div>
+</main>
+
+<script>
+const T1 = {
+  clean: [100.0, 99.0, 95.0, 95.0],
+  rows: {
+    S3: { "OpenVLA-OFT": [93.9, 93.7, 94.0, 76.9], "StableVLA": [95.9, 91.2, 93.3, 76.9], "Ours": [96.4, 97.9, 96.4, 88.5] },
+    S4: { "OpenVLA-OFT": [89.2, 81.1, 82.6, 63.9], "StableVLA": [92.6, 80.3, 86.0, 62.7], "Ours": [93.1, 95.6, 91.1, 81.0] },
+    S5: { "OpenVLA-OFT": [74.3, 59.5, 68.3, 41.3], "StableVLA": [81.7, 65.9, 70.9, 46.0], "Ours": [88.1, 88.5, 83.9, 66.2] },
+  },
+};
+const T2 = {
+  "SCUNet": [84.0, 81.3, 81.9, 62.3], "Restormer (motion)": [84.9, 77.8, 81.2, 65.0], "Restormer (defocus)": [87.4, 83.9, 83.8, 65.5],
+  "NAFNet": [62.4, 54.9, 58.7, 45.0], "Histoformer": [81.3, 75.4, 78.3, 57.1], "Retinexformer": [86.4, 77.6, 81.8, 59.6],
+  "FBCNN": [85.4, 77.3, 80.8, 60.7], "AdaIR": [89.4, 88.6, 86.8, 70.9], "Expert mean": [88.3, 84.2, 85.4, 65.3], "Ours": [92.5, 94.0, 90.5, 78.6],
+};
+const SUITES = ["Spatial", "Object", "Goal", "Long"];
+
+function rank(rows) {           // per column: best and second value
+  const names = Object.keys(rows);
+  return SUITES.map((_, c) => {
+    const v = [...new Set(names.map(n => rows[n][c]))].sort((a, b) => b - a);
+    return { best: v[0], second: v[1] };
+  });
+}
+function row(name, vals, rk, cls) {
+  const tds = vals.map((v, c) => {
+    const k = rk && v === rk[c].best ? "best" : rk && v === rk[c].second ? "second" : "";
+    return `<td class="${k}">${v.toFixed(1)}</td>`;
+  }).join("");
+  return `<tr class="${cls || ""}"><td>${name}</td>${tds}</tr>`;
+}
+(function tables() {
+  let h = `<tr class="group"><td colspan="5">Clean (no corruption)</td></tr>` + row("OpenVLA-OFT", T1.clean);
+  for (const [sev, rows] of Object.entries(T1.rows)) {
+    const rk = rank(rows);
+    h += `<tr class="group"><td colspan="5">Severity ${sev.slice(1)}</td></tr>`;
+    for (const [n, v] of Object.entries(rows)) h += row(n, v, rk, n === "Ours" ? "ours" : "");
+  }
+  document.querySelector("#t1 tbody").innerHTML = h;
+  const rk = rank(T2);
+  document.querySelector("#t2 tbody").innerHTML = Object.entries(T2).map(([n, v]) => row(n, v, rk, n === "Ours" ? "ours" : "")).join("");
+})();
+
+(function chart() {
+  const W = 220, H = 190, L = 30, R = 12, Tp = 26, B = 24, y0 = 40, y1 = 100;
+  const x = i => L + i * (W - L - R) / 2, y = v => Tp + (y1 - v) * (H - Tp - B) / (y1 - y0);
+  const series = [["OpenVLA-OFT", "var(--base)"], ["StableVLA", "var(--stable)"], ["Ours", "var(--ours)"]];
+  document.getElementById("chart").innerHTML = SUITES.map((s, c) => {
+    let g = `<text class="title" x="${L}" y="12">${s}</text>`;
+    for (const t of [40, 60, 80, 100]) g += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)" stroke-width="1"/><text x="${L - 6}" y="${y(t) + 3}" text-anchor="end">${t}</text>`;
+    ["S3", "S4", "S5"].forEach((k, i) => g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${k}</text>`);
+    for (const [n, col] of series) {
+      const pts = ["S3", "S4", "S5"].map((k, i) => [x(i), y(T1.rows[k][n][c])]);
+      const w = n === "Ours" ? 2.6 : 1.6;
+      g += `<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`;
+      g += pts.map(([px, py]) => `<circle cx="${px}" cy="${py}" r="${n === "Ours" ? 3.2 : 2.4}" fill="${col}"/>`).join("");
+      if (n === "Ours") g += `<text x="${x(2)}" y="${y(T1.rows.S5.Ours[c]) - 8}" text-anchor="middle" style="fill:var(--ours);font-weight:500">${T1.rows.S5.Ours[c].toFixed(1)}</text>`;
+    }
+    return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg>`;
+  }).join("");
+})();
+
+(function gallery() {
+  const PSNR = {"s1_gaussian_noise": {"scunet": 29.97, "restormer_motion": 10.26, "restormer_defocus": 13.74, "nafnet_gopro": 5.56, "histoformer": 10.31, "retinexformer": 10.56, "fbcnn": 13.35, "adair": 18.17, "corrupted": 10.31}, "s1_shot_noise": {"scunet": 24.99, "restormer_motion": 10.49, "restormer_defocus": 13.8, "nafnet_gopro": 5.55, "histoformer": 9.84, "retinexformer": 10.44, "fbcnn": 12.78, "adair": 15.39, "corrupted": 9.79}, "s1_impulse_noise": {"scunet": 22.5, "restormer_motion": 11.22, "restormer_defocus": 14.07, "nafnet_gopro": 5.53, "histoformer": 11.06, "retinexformer": 11.29, "fbcnn": 13.99, "adair": 19.96, "corrupted": 11.02}, "s1_speckle_noise": {"scunet": 24.96, "restormer_motion": 11.95, "restormer_defocus": 15.46, "nafnet_gopro": 5.4, "histoformer": 11.78, "retinexformer": 12.19, "fbcnn": 13.96, "adair": 19.75, "corrupted": 11.79}, "s1_gaussian_blur": {"scunet": 23.05, "restormer_motion": 23.67, "restormer_defocus": 23.73, "nafnet_gopro": 23.66, "histoformer": 19.16, "retinexformer": 15.03, "fbcnn": 23.08, "adair": 23.68, "corrupted": 23.08}, "s1_glass_blur": {"scunet": 23.28, "restormer_motion": 23.77, "restormer_defocus": 23.16, "nafnet_gopro": 23.49, "histoformer": 23.26, "retinexformer": 15.05, "fbcnn": 23.26, "adair": 23.19, "corrupted": 23.26}, "s1_defocus_blur": {"scunet": 22.99, "restormer_motion": 24.44, "restormer_defocus": 25.78, "nafnet_gopro": 24.07, "histoformer": 19.48, "retinexformer": 14.82, "fbcnn": 22.97, "adair": 24.02, "corrupted": 22.97}, "s1_motion_blur": {"scunet": 20.82, "restormer_motion": 19.4, "restormer_defocus": 20.67, "nafnet_gopro": 19.43, "histoformer": 20.47, "retinexformer": 14.81, "fbcnn": 20.84, "adair": 19.5, "corrupted": 20.84}, "s1_zoom_blur": {"scunet": 21.25, "restormer_motion": 18.77, "restormer_defocus": 21.22, "nafnet_gopro": 19.02, "histoformer": 20.3, "retinexformer": 15.79, "fbcnn": 21.3, "adair": 19.66, "corrupted": 21.31}, "s1_fog": {"scunet": 12.66, "restormer_motion": 11.76, "restormer_defocus": 12.59, "nafnet_gopro": 12.0, "histoformer": 13.03, "retinexformer": 11.4, "fbcnn": 12.66, "adair": 12.14, "corrupted": 12.66}, "s1_frost": {"scunet": 15.55, "restormer_motion": 15.35, "restormer_defocus": 14.67, "nafnet_gopro": 15.35, "histoformer": 15.42, "retinexformer": 14.55, "fbcnn": 15.43, "adair": 17.07, "corrupted": 15.41}, "s1_snow": {"scunet": 7.88, "restormer_motion": 7.95, "restormer_defocus": 7.66, "nafnet_gopro": 7.94, "histoformer": 8.05, "retinexformer": 12.33, "fbcnn": 7.93, "adair": 8.92, "corrupted": 7.94}, "s1_spatter": {"scunet": 17.26, "restormer_motion": 17.29, "restormer_defocus": 17.69, "nafnet_gopro": 5.73, "histoformer": 17.29, "retinexformer": 13.93, "fbcnn": 17.28, "adair": 10.69, "corrupted": 17.28}, "s1_contrast": {"scunet": 14.54, "restormer_motion": 14.55, "restormer_defocus": 14.55, "nafnet_gopro": 14.59, "histoformer": 14.71, "retinexformer": 12.25, "fbcnn": 14.62, "adair": 14.62, "corrupted": 14.63}, "s1_brightness": {"scunet": 7.97, "restormer_motion": 8.01, "restormer_defocus": 7.87, "nafnet_gopro": 8.02, "histoformer": 8.01, "retinexformer": 13.48, "fbcnn": 8.01, "adair": 9.53, "corrupted": 8.01}, "s1_saturate": {"scunet": 10.85, "restormer_motion": 10.88, "restormer_defocus": 11.19, "nafnet_gopro": 10.85, "histoformer": 10.87, "retinexformer": 11.06, "fbcnn": 10.86, "adair": 11.18, "corrupted": 10.87}, "s1_jpeg_compression": {"scunet": 28.45, "restormer_motion": 27.66, "restormer_defocus": 27.16, "nafnet_gopro": 27.61, "histoformer": 27.77, "retinexformer": 16.09, "fbcnn": 31.34, "adair": 18.1, "corrupted": 27.76}, "s1_pixelate": {"scunet": 26.95, "restormer_motion": 26.8, "restormer_defocus": 25.13, "nafnet_gopro": 26.65, "histoformer": 26.72, "retinexformer": 16.32, "fbcnn": 26.9, "adair": 25.44, "corrupted": 26.89}, "s1_elastic_transform": {"scunet": 22.23, "restormer_motion": 22.13, "restormer_defocus": 21.73, "nafnet_gopro": 22.18, "histoformer": 22.2, "retinexformer": 15.17, "fbcnn": 22.23, "adair": 12.48, "corrupted": 22.2}, "s3_gaussian_noise": {"scunet": 29.73, "restormer_motion": 10.27, "restormer_defocus": 13.73, "nafnet_gopro": 5.49, "histoformer": 10.35, "retinexformer": 10.58, "fbcnn": 13.44, "adair": 18.08, "corrupted": 10.35}, "s3_shot_noise": {"scunet": 24.63, "restormer_motion": 10.57, "restormer_defocus": 13.89, "nafnet_gopro": 5.49, "histoformer": 9.94, "retinexformer": 10.53, "fbcnn": 12.91, "adair": 15.35, "corrupted": 9.88}, "s3_impulse_noise": {"scunet": 22.56, "restormer_motion": 11.14, "restormer_defocus": 13.99, "nafnet_gopro": 5.48, "histoformer": 11.04, "retinexformer": 11.26, "fbcnn": 13.97, "adair": 19.74, "corrupted": 11.0}, "s3_speckle_noise": {"scunet": 25.58, "restormer_motion": 12.15, "restormer_defocus": 15.63, "nafnet_gopro": 5.31, "histoformer": 11.95, "retinexformer": 12.37, "fbcnn": 14.09, "adair": 19.57, "corrupted": 11.94}, "s3_gaussian_blur": {"scunet": 22.35, "restormer_motion": 23.09, "restormer_defocus": 23.08, "nafnet_gopro": 22.98, "histoformer": 18.02, "retinexformer": 15.31, "fbcnn": 22.36, "adair": 23.0, "corrupted": 22.36}, "s3_glass_blur": {"scunet": 22.46, "restormer_motion": 22.98, "restormer_defocus": 22.35, "nafnet_gopro": 22.65, "histoformer": 22.43, "retinexformer": 15.53, "fbcnn": 22.43, "adair": 22.39, "corrupted": 22.43}, "s3_defocus_blur": {"scunet": 22.29, "restormer_motion": 24.24, "restormer_defocus": 26.32, "nafnet_gopro": 23.39, "histoformer": 18.66, "retinexformer": 15.27, "fbcnn": 22.26, "adair": 23.53, "corrupted": 22.26}, "s3_motion_blur": {"scunet": 20.57, "restormer_motion": 20.22, "restormer_defocus": 20.8, "nafnet_gopro": 20.17, "histoformer": 20.31, "retinexformer": 16.43, "fbcnn": 20.59, "adair": 20.26, "corrupted": 20.59}, "s3_zoom_blur": {"scunet": 20.3, "restormer_motion": 17.83, "restormer_defocus": 20.37, "nafnet_gopro": 18.12, "histoformer": 19.45, "retinexformer": 15.39, "fbcnn": 20.34, "adair": 19.04, "corrupted": 20.35}, "s3_fog": {"scunet": 13.12, "restormer_motion": 11.48, "restormer_defocus": 13.06, "nafnet_gopro": 11.48, "histoformer": 12.47, "retinexformer": 11.93, "fbcnn": 13.11, "adair": 12.86, "corrupted": 13.11}, "s3_frost": {"scunet": 10.48, "restormer_motion": 10.39, "restormer_defocus": 10.35, "nafnet_gopro": 5.4, "histoformer": 10.41, "retinexformer": 14.14, "fbcnn": 10.42, "adair": 12.25, "corrupted": 10.41}, "s3_snow": {"scunet": 7.92, "restormer_motion": 7.99, "restormer_defocus": 7.69, "nafnet_gopro": 7.97, "histoformer": 8.08, "retinexformer": 12.57, "fbcnn": 7.97, "adair": 8.95, "corrupted": 7.97}, "s3_spatter": {"scunet": 17.26, "restormer_motion": 17.27, "restormer_defocus": 17.63, "nafnet_gopro": 5.41, "histoformer": 17.28, "retinexformer": 14.3, "fbcnn": 17.27, "adair": 10.42, "corrupted": 17.28}, "s3_contrast": {"scunet": 14.08, "restormer_motion": 14.05, "restormer_defocus": 14.16, "nafnet_gopro": 14.12, "histoformer": 14.19, "retinexformer": 12.15, "fbcnn": 14.15, "adair": 14.16, "corrupted": 14.16}, "s3_brightness": {"scunet": 8.09, "restormer_motion": 8.13, "restormer_defocus": 8.01, "nafnet_gopro": 8.14, "histoformer": 8.13, "retinexformer": 12.04, "fbcnn": 8.12, "adair": 9.24, "corrupted": 8.13}, "s3_saturate": {"scunet": 11.03, "restormer_motion": 11.05, "restormer_defocus": 11.35, "nafnet_gopro": 11.02, "histoformer": 11.04, "retinexformer": 11.27, "fbcnn": 11.02, "adair": 11.97, "corrupted": 11.04}, "s3_jpeg_compression": {"scunet": 28.09, "restormer_motion": 27.23, "restormer_defocus": 26.94, "nafnet_gopro": 26.91, "histoformer": 27.27, "retinexformer": 16.49, "fbcnn": 31.3, "adair": 15.31, "corrupted": 27.32}, "s3_pixelate": {"scunet": 25.96, "restormer_motion": 25.78, "restormer_defocus": 24.44, "nafnet_gopro": 25.58, "histoformer": 25.75, "retinexformer": 16.65, "fbcnn": 25.91, "adair": 25.23, "corrupted": 25.89}, "s3_elastic_transform": {"scunet": 21.03, "restormer_motion": 20.96, "restormer_defocus": 20.71, "nafnet_gopro": 20.96, "histoformer": 21.0, "retinexformer": 15.16, "fbcnn": 21.03, "adair": 12.09, "corrupted": 21.0}, "s4_gaussian_noise": {"scunet": 29.41, "restormer_motion": 10.0, "restormer_defocus": 13.35, "nafnet_gopro": 5.39, "histoformer": 10.71, "retinexformer": 9.75, "fbcnn": 14.08, "adair": 18.42, "corrupted": 10.68}, "s4_shot_noise": {"scunet": 21.37, "restormer_motion": 11.43, "restormer_defocus": 14.65, "nafnet_gopro": 5.34, "histoformer": 11.37, "retinexformer": 10.89, "fbcnn": 14.71, "adair": 16.84, "corrupted": 11.29}, "s4_impulse_noise": {"scunet": 18.99, "restormer_motion": 10.32, "restormer_defocus": 12.92, "nafnet_gopro": 5.41, "histoformer": 10.54, "retinexformer": 10.3, "fbcnn": 13.97, "adair": 17.87, "corrupted": 10.49}, "s4_speckle_noise": {"scunet": 27.85, "restormer_motion": 15.24, "restormer_defocus": 18.6, "nafnet_gopro": 4.6, "histoformer": 15.47, "retinexformer": 14.39, "fbcnn": 17.66, "adair": 22.7, "corrupted": 15.45}, "s4_gaussian_blur": {"scunet": 24.47, "restormer_motion": 25.07, "restormer_defocus": 25.05, "nafnet_gopro": 25.1, "histoformer": 17.25, "retinexformer": 18.32, "fbcnn": 24.51, "adair": 25.03, "corrupted": 24.51}, "s4_glass_blur": {"scunet": 24.7, "restormer_motion": 25.25, "restormer_defocus": 24.32, "nafnet_gopro": 24.42, "histoformer": 21.26, "retinexformer": 18.85, "fbcnn": 24.68, "adair": 24.52, "corrupted": 24.67}, "s4_defocus_blur": {"scunet": 24.49, "restormer_motion": 25.41, "restormer_defocus": 27.47, "nafnet_gopro": 25.42, "histoformer": 17.06, "retinexformer": 18.13, "fbcnn": 24.46, "adair": 25.52, "corrupted": 24.46}, "s4_motion_blur": {"scunet": 21.77, "restormer_motion": 21.57, "restormer_defocus": 21.1, "nafnet_gopro": 21.7, "histoformer": 19.13, "retinexformer": 17.38, "fbcnn": 21.79, "adair": 21.22, "corrupted": 21.8}, "s4_zoom_blur": {"scunet": 21.36, "restormer_motion": 19.16, "restormer_defocus": 20.95, "nafnet_gopro": 19.21, "histoformer": 21.1, "retinexformer": 16.97, "fbcnn": 21.41, "adair": 20.94, "corrupted": 21.42}, "s4_fog": {"scunet": 12.78, "restormer_motion": 11.02, "restormer_defocus": 12.41, "nafnet_gopro": 11.6, "histoformer": 15.28, "retinexformer": 10.1, "fbcnn": 12.78, "adair": 12.27, "corrupted": 12.79}, "s4_frost": {"scunet": 5.83, "restormer_motion": 5.83, "restormer_defocus": 5.32, "nafnet_gopro": 5.8, "histoformer": 5.86, "retinexformer": 11.18, "fbcnn": 5.82, "adair": 8.7, "corrupted": 5.82}, "s4_snow": {"scunet": 7.54, "restormer_motion": 7.57, "restormer_defocus": 6.95, "nafnet_gopro": 6.28, "histoformer": 8.29, "retinexformer": 12.37, "fbcnn": 7.56, "adair": 9.43, "corrupted": 7.57}, "s4_spatter": {"scunet": 22.55, "restormer_motion": 22.35, "restormer_defocus": 22.63, "nafnet_gopro": 5.14, "histoformer": 22.39, "retinexformer": 18.54, "fbcnn": 22.33, "adair": 8.75, "corrupted": 22.39}, "s4_contrast": {"scunet": 16.46, "restormer_motion": 16.47, "restormer_defocus": 16.31, "nafnet_gopro": 16.52, "histoformer": 16.59, "retinexformer": 14.06, "fbcnn": 16.54, "adair": 16.52, "corrupted": 16.55}, "s4_brightness": {"scunet": 7.66, "restormer_motion": 7.69, "restormer_defocus": 7.36, "nafnet_gopro": 7.69, "histoformer": 7.53, "retinexformer": 10.24, "fbcnn": 7.69, "adair": 7.87, "corrupted": 7.7}, "s4_saturate": {"scunet": 16.65, "restormer_motion": 16.68, "restormer_defocus": 16.93, "nafnet_gopro": 16.68, "histoformer": 16.65, "retinexformer": 16.07, "fbcnn": 16.63, "adair": 14.15, "corrupted": 16.65}, "s4_jpeg_compression": {"scunet": 27.84, "restormer_motion": 27.36, "restormer_defocus": 21.24, "nafnet_gopro": 27.15, "histoformer": 27.42, "retinexformer": 18.11, "fbcnn": 30.78, "adair": 26.59, "corrupted": 27.44}, "s4_pixelate": {"scunet": 27.3, "restormer_motion": 27.14, "restormer_defocus": 27.03, "nafnet_gopro": 27.13, "histoformer": 27.0, "retinexformer": 19.87, "fbcnn": 27.27, "adair": 23.93, "corrupted": 27.25}, "s4_elastic_transform": {"scunet": 23.27, "restormer_motion": 23.15, "restormer_defocus": 23.1, "nafnet_gopro": 23.09, "histoformer": 23.14, "retinexformer": 18.48, "fbcnn": 23.23, "adair": 9.94, "corrupted": 23.22}};
+  const COLS = [["clean", "Clean"], ["corrupted", "Corrupted"], ["scunet", "SCUNet"], ["restormer_motion", "Restormer (motion)"],
+    ["restormer_defocus", "Restormer (defocus)"], ["nafnet_gopro", "NAFNet"], ["histoformer", "Histoformer"],
+    ["retinexformer", "Retinexformer"], ["fbcnn", "FBCNN"], ["adair", "AdaIR"]];
+  const GROUPS = {
+    Noise: ["gaussian_noise", "shot_noise", "impulse_noise", "speckle_noise"],
+    Blur: ["gaussian_blur", "glass_blur", "defocus_blur", "motion_blur", "zoom_blur"],
+    Weather: ["fog", "frost", "snow", "spatter"],
+    Digital: ["contrast", "brightness", "saturate", "jpeg_compression", "pixelate", "elastic_transform"],
+  };
+  const nice = s => s.replace(/_/g, " ").replace("jpeg", "JPEG").replace(/^./, c => c.toUpperCase());
+  const sel = document.getElementById("corr");
+  sel.innerHTML = Object.entries(GROUPS).map(([g, cs]) => `<optgroup label="${g}">${cs.map(c => `<option value="${c}">${nice(c)}</option>`).join("")}</optgroup>`).join("");
+  sel.value = "motion_blur";
+  document.getElementById("labels").innerHTML = COLS.map(([, n]) => `<span>${n}</span>`).join("");
+  let suite = "s1";
+  const img = document.getElementById("stripimg");
+  function draw() {
+    const key = `${suite}_${sel.value}`, p = PSNR[key];
+    img.src = `gallery/${key}.jpg`;
+    img.alt = `${nice(sel.value)} at severity 5: clean frame, corrupted frame, and the output of each of the eight experts.`;
+    const vals = COLS.slice(2).map(([k]) => p[k]);
+    const top = Math.max(...vals);
+    document.getElementById("psnr").innerHTML = COLS.map(([k]) => {
+      if (k === "clean") return `<span>ref.</span>`;
+      const v = p[k];
+      return `<span class="${k !== "corrupted" && v === top ? "top" : ""}">${v == null ? "–" : v.toFixed(1)}</span>`;
+    }).join("");
+  }
+  document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+    suite = b.dataset.s;
+    document.querySelectorAll(".seg button").forEach(o => o.setAttribute("aria-pressed", String(o === b)));
+    draw();
+  }));
+  sel.addEventListener("change", draw);
+  draw();
+})();
+
+document.getElementById("copybib").addEventListener("click", async e => {
+  const t = document.getElementById("bib").textContent;
+  try { await navigator.clipboard.writeText(t); e.target.textContent = "Copied"; }
+  catch { const r = document.createRange(); r.selectNodeContents(document.getElementById("bib")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); e.target.textContent = "Selected"; }
+  setTimeout(() => e.target.textContent = "Copy", 1600);
+});
+</script>
+
+</body>
+</html>
